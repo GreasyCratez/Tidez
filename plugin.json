@@ -1,0 +1,29 @@
+{
+  "name": "Tidez",
+  "manufacturer": "GreasyCratez",
+  "version": "0.1.0",
+  "sdk-version": "1.2",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "Tdez",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "TIDEZ",
+  "knobs": [
+    { "parameter": 1, "label": "Shape" },
+    { "parameter": 2, "label": "Rate" },
+    { "parameter": 3, "label": "Depth" }
+  ],
+  "shiftKnobs": [
+    { "parameter": 20, "label": "Phase" },
+    { "parameter": 65, "label": "Type" },
+    { "parameter": 0, "label": "Volume" }
+  ],
+  "file32": "VST/tidez-arm32.so",
+  "file64": "VST/tidez-arm64.so",
+  "description": "A stereo tremolo that morphs: nine trem shapes and random rests, tap or MPC-tempo sync, A and B endpoints that an LFO (eight shapes, sample and hold, or an 8-step sequencer) flows between in five trigger modes (non stop, round trip, one way, jump, momentary), stereo phase from subtle spread to ping-pong, VCA / opto / harmonic types, an expression output that drives a built-in filter, pan or drive, four preset slots and a BENT page of circuit bends.",
+  "author": "GreasyCratez",
+  "url": "",
+  "license": "MIT"
+}

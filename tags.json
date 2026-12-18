@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "tidez",
+  "kind": "effect",
+  "style": "modulation",
+  "family": "Mod",
+  "tags": ["tremolo", "stereo", "panner", "tempo-sync", "sequencer", "morphing", "pedal-style", "circuit-bent"],
+  "clap": ["audio-effect", "tremolo", "stereo"],
+  "vst3": "Fx|Modulation"
+}
