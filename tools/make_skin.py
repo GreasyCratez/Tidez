@@ -17,6 +17,9 @@ The CONTROL DECK on the right holds the Q-Link columns (vertical, the house rule
   SEQ (F3)    two sub pages, steps 1-4 and 5-8: a column per step (Shape / Rate / Depth / Exp), STEPS in the header
   MORE (F4)   STEREO Phase / Input / Type / Smooth, EXP + CLOCK Exp Dest / Exp Src / Clock / Tap BPM, and a notes card
   BENT (F5)   tools/bent_board.py + tools/bent_spec.py (the family's shared board)
+0.1.1: every page but BENT lies on the butcher-block desk (tools/chassis/desk.png, tools/desk_wood.py) with wood showing
+round the deck; the pedal is at 95 %.
+
 No maker name, logo, product name or copied artwork anywhere.
 
 Usage:  make_skin.py <build/params.json> <out skins dir> [--preview <dir>]
@@ -195,7 +198,18 @@ with open(os.path.join(CHASSIS, "anchors.json"), encoding="utf-8") as _f:
     ANCH = json.load(_f)
 
 # the deck
-PX, PY, PW, PH = 616, 8, 656, 612
+MARGIN = 26                    # wood showing round the deck
+GAP = 22                       # wood between the pedal and the deck
+
+
+def _pedal_right():
+    """The pedal's right-most solid pixel on the screen, read off the plate."""
+    a = np.asarray(Image.open(os.path.join(CHASSIS, "pedal.png")).convert("RGBA"))[..., 3]
+    return int(np.where((a > 200).any(axis=0))[0].max())
+
+
+PX, PY = _pedal_right() + GAP, MARGIN
+PW, PH = W - MARGIN - PX, HT - 2 * MARGIN
 DX0, DX1 = PX + 14, PX + PW - 14            # usable width inside the frame
 QPAD = 6
 VAL_H = 28
@@ -572,15 +586,15 @@ def geometry(key):
     """Cell width, column x list, row tops, cell height, knob size, name y, value y (all relative to the cell)."""
     cols = PAGE_COLS[key]
     if key.startswith("SEQ"):
-        cw, pitch = 140, 154
+        cw, pitch = 138, 150                  # the outer rectangles stay clear of the corner screws
         x0 = DX0 + (DX1 - DX0 - (pitch * 3 + cw)) // 2
-        return cw, [x0 + i * pitch for i in range(len(cols))], (92, 218, 344, 470), 122, 58, 74, 88
+        return cw, [x0 + i * pitch for i in range(len(cols))], tuple(MARGIN + 79 + 119 * i for i in range(4)), 117, 58, 74, 88
     if key == "MORE":
         cw = 150
-        return cw, [DX0 + 18, DX0 + 18 + 186], (58, 196, 334, 472), 132, 66, 84, 98
+        return cw, [DX0 + 20, DX0 + 20 + 186], tuple(MARGIN + 42 + 128 * i for i in range(4)), 126, 66, 84, 98
     cw, pitch = 150, 204
     x0 = DX0 + (DX1 - DX0 - (pitch * 2 + cw)) // 2
-    return cw, [x0 + i * pitch for i in range(len(cols))], (58, 196, 334, 472), 132, 66, 84, 98
+    return cw, [x0 + i * pitch for i in range(len(cols))], tuple(MARGIN + 42 + 128 * i for i in range(4)), 126, 66, 84, 98
 
 
 def deck_widgets(key):
@@ -598,7 +612,7 @@ def deck_widgets(key):
                 base.update(kind="knob", kx=(cw - ks) // 2, ky=2, strip="knob_deck_%d.png" % ks)
             wg.append(base)
     if key.startswith("SEQ"):
-        wg.append(dict(kind="mini", param="Steps", x=DX1 - 196, y=22, cw=180, ch=50, size=48, col=-1))
+        wg.append(dict(kind="mini", param="Steps", x=DX1 - 230, y=PY + 18, cw=214, ch=50, size=48, col=-1))
     return wg
 
 
@@ -629,11 +643,12 @@ def face_widgets():
         wg.append(dict(kind="row", param=p, x=x, y=y, cw=w, ch=h, strip="grp_%s.png" % nm, frames=5, img_off=ROW_IMG_OFF[nm]))
     for k, p in (("A", "A"), ("B", "B"), ("Clear", "Clear"), ("Preset", "Preset Key")):
         x, y, _, _ = lens(k, "buttons")
-        bx, by, bw, bh = touch_box(x, y, 48, 48)
+        bx, by, bw, bh = touch_box(x - 3 if k == "Preset" else x, y, 48, 48)      # the PRESET row starts just right of it
         wg.append(dict(kind="button", param=p, x=bx, y=by, cw=bw, ch=bh, on="clear_%dx%d.png" % (bw, bh),
                        off="clear_%dx%d.png" % (bw, bh), tag="pedal key"))
     for led, p in (("sync_Trem", "Trem Sync"), ("sync_Lfo", "LFO Sync")):
         x, y, _, _ = lens(led)
+        x += -2 if led == "sync_Trem" else 2        # the two lamps are 42 px apart: keep the touch boxes' overlap under 4
         bx, by, bw, bh = touch_box(x, y + 10, 48, 56)
         wg.append(dict(kind="button", param=p, x=bx, y=by, cw=bw, ch=bh, on="clear_%dx%d.png" % (bw, bh),
                        off="clear_%dx%d.png" % (bw, bh), tag="pedal toggle"))
@@ -657,10 +672,9 @@ def row_box(nm):
     x0, y0, w, h = group_box(leds, "leds", 10)
     bx, by, br, _ = lens("Preset" if nm == "preset" else "TrigMode", "buttons")
     if nm == "preset":
-        left = int(round(bx + 25))
+        left = int(round(bx + 18))            # clear of the key's 48 px box; the first lamp's faint halo is trimmed
     else:
-        left = int(round(bx - br - 8))
-    left = min(left, x0)
+        left = min(int(round(bx - br - 8)), x0)
     top = int(round(by - 22))
     right = x0 + w + 2
     bottom = top + 54
@@ -681,7 +695,7 @@ def row_strip(nm):
     g, (gx, gy, _, _) = group_strip(leds, 5, lv, LED_ORANGE, "leds", 10)
     strip = Image.new("RGBA", (w, h * 5), (0, 0, 0, 0))
     for f in range(5):
-        strip.alpha_composite(g.crop((0, f * gh, gw, (f + 1) * gh)), (ox, f * h + oy))
+        strip.alpha_composite(g.crop((max(0, -ox), f * gh, gw, (f + 1) * gh)), (max(0, ox), f * h + oy))
     return strip
 
 
@@ -708,7 +722,7 @@ MORE_CARD = [("H", "TIDEZ"),
              ("R", ("TYPE", "VCA, opto, harmonic")),
              ("R", ("EXP DEST", "where EXP OUT goes")),
              ("R", ("CLOCK", "MPC tempo or TAP"))]
-CARD_BOX = (1000, 36, 252, 556)
+CARD_BOX = (PX + PW - 264, PY + 12, 252, PH - 24)
 
 
 def card_print(p, lines):
@@ -733,16 +747,31 @@ def card_print(p, lines):
             y += 8
 
 
+def desk():
+    """Behind everything: the butcher-block desk, lit like the pedal (render_pedal.py --desk)."""
+    im = Image.open(os.path.join(CHASSIS, "desk.png")).convert("RGBA")
+    if im.size != (W, HT):
+        raise ValueError("tools/chassis/desk.png must be %dx%d" % (W, HT))
+    return im
+
+
+def lay_panel(im, pan, x, y):
+    """Lay the deck on the desk: a tight contact shadow and a wider soft one, thrown right and down like the pedal's."""
+    a = pan.getchannel("A")
+    for dx, dy, blur, alpha in ((2, 3, 2.5, 150), (7, 10, 13, 115)):
+        sh = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        sh.paste((18, 10, 4, alpha), (x + dx, y + dy), a)
+        im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(blur)))
+    im.alpha_composite(pan, (x, y))
+
+
 def draw_page(key):
     plate = Image.open(os.path.join(CHASSIS, "pedal.png")).convert("RGBA")
     if plate.size != (W, HT):
         raise ValueError("tools/chassis/pedal.png must be %dx%d" % (W, HT))
-    im = plate.copy()
-    panel = deck_panel(PW, PH)
-    sh = Image.new("RGBA", (W, HT), (0, 0, 0, 0))
-    sh.paste((0, 0, 0, 190), (PX - 5, PY + 7), panel.getchannel("A"))
-    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(9)))
-    im.alpha_composite(panel, (PX, PY))
+    im = desk()
+    im.alpha_composite(plate)                    # before the deck: its shadow must not dim the deck's labels
+    lay_panel(im, deck_panel(PW, PH), PX, PY)
     sc = screw(14)
     for sx, sy in ((PX + 20, PY + 20), (PX + PW - 20, PY + 20), (PX + 20, PY + PH - 20), (PX + PW - 20, PY + PH - 20)):
         im.alpha_composite(sc, (sx - 7, sy - 7))
@@ -753,19 +782,19 @@ def draw_page(key):
             vw = wd["cw"] - 12
             im.alpha_composite(value_slot(vw, VAL_H), (wd["x"] + 6, wd["y"] + wd["val_y"]))
         if wd["kind"] == "mini":
-            im.alpha_composite(value_slot(96, VAL_H), (wd["x"] + 78, wd["y"] + 19))
-            p.text((wd["x"] + 126, wd["y"] + 8), "STEPS", 14, INK, track=1.4, path=FONT_ARCHIVO)
+            im.alpha_composite(value_slot(96, VAL_H), (wd["x"] + 118, wd["y"] + 11))
+            p.text((wd["x"] + 30, wd["y"] + 25), "STEPS", 14, INK, track=1.4, path=FONT_ARCHIVO)
             continue
         p.text((wd["x"] + wd["cw"] / 2, wd["y"] + wd["name_y"]), NAMES[wd["param"]], 15 if key.startswith("SEQ") else 16, INK,
                track=1.4, path=FONT_ARCHIVO)
     cw, xs, rows, ch, ks, name_y, val_y = geometry(key)
-    ty = 40 if not key.startswith("SEQ") else 76
+    ty = PY + 26 if not key.startswith("SEQ") else PY + 65
     for c, (title, col, _) in enumerate(PAGE_COLS[key]):
         p.text((xs[c] + cw / 2, ty), title, 15, col, track=1.8, path=FONT_SEMI)
     if key.startswith("SEQ"):
         first = 1 if key == "SEQ1" else 5
-        p.text((DX0 + 24, 36), "SEQUENCE", 24, INK, track=2.4, anchor="lm", path=FONT_ARCHIVO)
-        p.text((DX0 + 26, 57), "STEPS %d-%d   (LFO SHAPE: SEQ)" % (first, first + 3), 13, INK_DIM, track=1.2, anchor="lm")
+        p.text((DX0 + 24, PY + 29), "SEQUENCE", 24, INK, track=2.4, anchor="lm", path=FONT_ARCHIVO)
+        p.text((DX0 + 26, PY + 48), "STEPS %d-%d   (LFO SHAPE: SEQ)" % (first, first + 3), 13, INK_DIM, track=1.2, anchor="lm")
     if key == "MORE":
         x0, y0, cwc, chc = CARD_BOX
         shc = Image.new("RGBA", (W, HT), (0, 0, 0, 0))
@@ -866,8 +895,8 @@ def cell_def(wd):
                                              "No", "Show", "Always")]
     elif k == "mini":
         children = [focus_child(w, h),
-                    entry("knob", "Knob", knob_filmstrip_data("knob_deck_48.png", 127), "8 1 48 48", "No", "Show", "Always"),
-                    entry("value", "Label", label("Value", argb(VALUE), 22.0), "78 19 96 %d" % VAL_H, "No", "Show", "Always")]
+                    entry("knob", "Knob", knob_filmstrip_data("knob_deck_48.png", 127), "64 1 48 48", "No", "Show", "Always"),
+                    entry("value", "Label", label("Value", argb(VALUE), 22.0), "118 11 96 %d" % VAL_H, "No", "Show", "Always")]
     else:
         vw = w - 12
         children = [focus_child(w, h),
@@ -925,7 +954,7 @@ def build_tui():
         deck = deck_widgets(key)
         ch = children_for(fw + deck, cell_defs)
         tabs.append(obj(("version", 1), ("tabName", name), ("fnKeyIndex", fk), ("fnKeySubIndex", sub),
-                        ("componentDefinition", component_definition([], ch, bgc, bg_image="bg_%s.png" % key.lower())),
+                        ("componentDefinition", component_definition([], ch, "ff5e4330", bg_image="bg_%s.png" % key.lower())),
                         ("qlinkBoundsData", column_rects(deck))))
     defs = list(cell_defs.items())
     defs.append(("knob overlay", overlay_component("KnobOverlay", knob_overlay_data(False), bgc)))
@@ -1025,8 +1054,8 @@ def render_preview(bg, widgets, assets, qrects=(), demo=True):
                 im.alpha_composite(frame(assets[wd["strip"]], frame_of(p, 127), 127), (wd["x"] + wd["kx"], wd["y"] + wd["ky"]))
                 cx, cy = wd["x"] + wd["cw"] / 2.0, wd["y"] + wd["val_y"] + VAL_H / 2.0
             else:
-                im.alpha_composite(frame(assets["knob_deck_48.png"], frame_of(p, 127), 127), (wd["x"] + 8, wd["y"] + 1))
-                cx, cy = wd["x"] + 78 + 48, wd["y"] + 19 + VAL_H / 2.0
+                im.alpha_composite(frame(assets["knob_deck_48.png"], frame_of(p, 127), 127), (wd["x"] + 64, wd["y"] + 1))
+                cx, cy = wd["x"] + 118 + 48, wd["y"] + 11 + VAL_H / 2.0
             txt = DISPLAYS.get(p, "")
             tracked(d, (cx, cy), txt, vf, rgba(VALUE), track=0.3)
         else:

@@ -382,7 +382,7 @@ private:
         i.name = "Tidez";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('T', 'd', 'e', 'z');   // == "uid" in plugin.json
-        i.version = 1000;                               // 0.1.0
+        i.version = 1001;                               // 0.1.1
         i.isInstrument = false;
         i.numInputs = 2;
         i.numOutputs = 2;
